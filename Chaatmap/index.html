@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChaatMap – Street Food Hygiene Guide</title>
+  <meta name="description" content="Crowd-sourced street food discovery and hygiene ratings.">
+  <!-- Leaflet (map library) loaded from CDN: needs internet for map + tiles -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <span class="logo">🛒</span>
+    <div>
+      <h1>ChaatMap</h1>
+      <p>StreetBite Safety Sprint · eat street food, safely</p>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="explore" role="tab">🔍 Explore</button>
+    <button class="tab" data-tab="trails" role="tab">🚶 Trails</button>
+    <button class="tab" data-tab="guide" role="tab">🛡️ Score Guide</button>
+  </nav>
+</header>
+
+<main class="layout">
+  <aside id="sidebar">
+
+    <!-- EXPLORE -->
+    <section id="pane-explore" class="pane active">
+      <button id="vom" class="vom" type="button" hidden></button>
+
+      <div class="searchbox">
+        <input id="search" type="search" placeholder="Search dish, vendor or area (e.g. Pani Puri)" autocomplete="off">
+      </div>
+
+      <div class="filter-label">Area</div>
+      <div id="areaPills" class="pills"></div>
+
+      <div class="filter-label">Specialty</div>
+      <div id="specPills" class="pills"></div>
+
+      <div class="options">
+        <label><input type="checkbox" id="fFssai"> FSSAI verified</label>
+        <label><input type="checkbox" id="fOpen"> Open now</label>
+        <label><input type="checkbox" id="fTop"> 4★+ hygiene</label>
+        <select id="sort" aria-label="Sort vendors">
+          <option value="score">Best hygiene</option>
+          <option value="reviews">Most reviewed</option>
+          <option value="price">Lowest price</option>
+          <option value="name">A – Z</option>
+        </select>
+      </div>
+
+      <div class="count-row"><span id="count"></span><button id="reset" class="link" type="button">Reset filters</button></div>
+      <ul id="list" class="list"></ul>
+    </section>
+
+    <!-- TRAILS -->
+    <section id="pane-trails" class="pane">
+      <h2>Top-Rated Street Food Trails</h2>
+      <p class="muted">Walking food routes that group only verified, high-hygiene vendors (score 4.0+ with 3+ reviews). Routes update automatically as scores change.</p>
+      <div id="trailList"></div>
+    </section>
+
+    <!-- GUIDE -->
+    <section id="pane-guide" class="pane">
+      <h2>How the Hygiene Trust Score works</h2>
+      <p class="muted">Every rating is based on things you can actually see. No rants, just Yes / No observations, so vendors are judged fairly.</p>
+
+      <div class="formula">
+        Score = 0.40 × Water<br>
+        <span>+ 0.25 × Covered Food</span><br>
+        <span>+ 0.20 × Gloves / Headgear</span><br>
+        <span>+ 0.15 × Surroundings</span>
+      </div>
+
+      <table class="weights">
+        <tr><th>Factor</th><th>Weight</th><th>How it's rated</th></tr>
+        <tr><td>💧 Clean / RO Water</td><td>40%</td><td>Yes = 5, No = 1</td></tr>
+        <tr><td>🍱 Covered Food Display</td><td>25%</td><td>Yes = 5, No = 1</td></tr>
+        <tr><td>🧤 Gloves / Headgear</td><td>20%</td><td>Yes = 5, No = 1</td></tr>
+        <tr><td>🧹 Surroundings</td><td>15%</td><td>1 to 5</td></tr>
+      </table>
+      <p class="muted">Each factor is averaged across all diner reviews, then the weights are applied. Water carries the most weight because contaminated water is the biggest cause of street food illness.</p>
+
+      <h3>Score tiers</h3>
+      <ul class="tiers">
+        <li><i style="background:#1b8a3a"></i><b>4.5 – 5.0</b> Hygiene Shield</li>
+        <li><i style="background:#7cb518"></i><b>3.5 – 4.4</b> Good</li>
+        <li><i style="background:#f0a202"></i><b>2.5 – 3.4</b> Fair, eat with care</li>
+        <li><i style="background:#d1495b"></i><b>below 2.5</b> Caution</li>
+      </ul>
+
+      <h3>Fair-rating safeguards</h3>
+      <ul class="plain">
+        <li>Structured Yes/No criteria instead of free-text negativity.</li>
+        <li>One review per vendor every 2 minutes per device.</li>
+        <li>Hygiene lapses are flagged separately and never change the score on their own.</li>
+        <li>FSSAI badge is community-verified after 3 diners confirm the certificate.</li>
+      </ul>
+    </section>
+  </aside>
+
+  <div id="map-wrap">
+    <div id="map"></div>
+  </div>
+
+  <button id="viewToggle" class="fab" type="button">🗺️ Map</button>
+</main>
+
+<!-- Vendor detail -->
+<dialog id="detail">
+  <button class="close" type="button" data-close="detail" aria-label="Close">✕</button>
+  <div id="detailBody"></div>
+</dialog>
+
+<!-- Review form -->
+<dialog id="reviewDlg">
+  <button class="close" type="button" data-close="reviewDlg" aria-label="Close">✕</button>
+  <form id="reviewForm" autocomplete="off">
+    <h2>Rate hygiene</h2>
+    <p id="reviewVendor" class="muted"></p>
+
+    <fieldset>
+      <legend>💧 Was clean RO / packaged water used?</legend>
+      <div class="seg"><label><input type="radio" name="w" value="1" required><span>Yes</span></label><label><input type="radio" name="w" value="0"><span>No</span></label></div>
+    </fieldset>
+    <fieldset>
+      <legend>🍱 Was the food kept covered?</legend>
+      <div class="seg"><label><input type="radio" name="c" value="1" required><span>Yes</span></label><label><input type="radio" name="c" value="0"><span>No</span></label></div>
+    </fieldset>
+    <fieldset>
+      <legend>🧤 Gloves or headgear worn?</legend>
+      <div class="seg"><label><input type="radio" name="g" value="1" required><span>Yes</span></label><label><input type="radio" name="g" value="0"><span>No</span></label></div>
+    </fieldset>
+    <fieldset>
+      <legend>🧹 Surroundings cleanliness</legend>
+      <div class="seg five">
+        <label><input type="radio" name="s" value="1" required><span>1</span></label>
+        <label><input type="radio" name="s" value="2"><span>2</span></label>
+        <label><input type="radio" name="s" value="3"><span>3</span></label>
+        <label><input type="radio" name="s" value="4"><span>4</span></label>
+        <label><input type="radio" name="s" value="5"><span>5</span></label>
+      </div>
+    </fieldset>
+
+    <div id="preview" class="preview">Answer all four to preview the score impact.</div>
+
+    <label class="field">Your name (optional)
+      <input name="name" maxlength="30" placeholder="Anonymous Diner">
+    </label>
+    <label class="field">Comment (optional, factual please)
+      <textarea name="text" maxlength="200" rows="2" placeholder="e.g. Used sealed water cans, served in paper plates."></textarea>
+    </label>
+    <label class="field">Stall photo (optional)
+      <input type="file" id="photo" accept="image/*">
+    </label>
+    <img id="photoPreview" class="photo-preview" alt="" hidden>
+
+    <label class="check"><input type="checkbox" name="fssai"> I saw the FSSAI certificate displayed</label>
+    <label class="check"><input type="checkbox" name="lapse"> Report a hygiene lapse</label>
+
+    <div class="actions">
+      <button type="button" class="btn ghost" data-close="reviewDlg">Cancel</button>
+      <button type="submit" class="btn primary">Submit rating</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
